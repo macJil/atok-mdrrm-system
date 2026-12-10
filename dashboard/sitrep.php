@@ -47,17 +47,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$saved) invalidReport('Saved report unavailable.');
     $report = json_decode($saved,true);
 }
-$weatherLabels = ['Estimate time','Conditions','Temperature','Precipitation (past hour)','Humidity','Wind speed','Wind direction'];
+$weatherLabels = [
+    'Estimate time',
+    'Conditions',
+    'Temperature',
+    'Precipitation (past hour)',
+    'Humidity',
+    'Wind speed',
+    'Wind direction',
+    'Precipitation chance',
+    'Wind gust',
+    'Estimated rainfall total (past 3 hours)',
+    'Estimated rainfall total (past 6 hours)',
+    'Estimated rainfall total (past 24 hours)',
+    'Website checked',
+    'Provider data fetched'
+];
 // Earlier reports stored the weather as a single line.
-if ($report && is_string($report['weather'])) {
-    $parts = explode(' · ', $report['weather']);
+if ($report && is_string($report['weather'] ?? null)) {
+    $legacyWeather = $report['weather'];
+    $parts = explode(' · ', $legacyWeather);
     $report['weather'] = [];
     if (count($parts) === 9) {
         foreach (array_slice($parts, 2) as $part) {
             $report['weather'][] = str_contains($part, 'unavailable') ? 'Unavailable' :
                 str_replace([' precipitation in preceding hour',' humidity',' wind direction',' wind'], '', $part);
         }
+    } elseif (trim($legacyWeather) !== '') {
+        $report['weather'][] = $legacyWeather;
     }
+}
+if ($report && !isset($report['weather'])) $report['weather'] = [];
+if ($report && is_array($report['weather'] ?? null) && $report['weather']) {
+    $report['weather'] = array_pad(array_slice($report['weather'], 0, count($weatherLabels)), count($weatherLabels), 'Unavailable');
 }
 if ($report && (isset($_GET['pdf']) || posted('action') === 'print')) {
     require __DIR__.'/../includes/report_pdf.php';
@@ -122,6 +144,7 @@ require __DIR__.'/tabs.php';
 <section id="preview" hidden class="bg-white p-3 border my-3">
     <h3 id="scope"></h3>
     <h4 class="h5 mt-4">Weather estimate <small id="weather-source" class="fs-6 fw-normal"><a href="https://open-meteo.com/">Open-Meteo</a> <a href="https://creativecommons.org/licenses/by/4.0/">(CC BY 4.0)</a></small></h4>
+    <p>Weather values are model estimates, not station observations or official warnings. The estimate time, website check, and provider request time are shown separately.</p>
     <table class="table table-striped table-bordered align-middle" id="estimate">
         <tbody>
             <?php foreach ($weatherLabels as $label): ?>

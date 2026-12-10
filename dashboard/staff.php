@@ -152,6 +152,13 @@ require __DIR__ . '/../includes/weather.php';
 
 ?>
 <section class="dashboard-card pagasa-summary mt-3" data-live="weather" aria-labelledby="weather-summary-title">
+    <?php if ($atokWarningMessages): ?>
+        <aside class="weather-dashboard-warning mb-3" role="alert">
+            <strong>Official PAGASA warning explicitly mentions Atok, Benguet, or Cordillera:</strong>
+            <ul class="mb-2"><?php foreach ($atokWarningMessages as $warningMessage): ?><li><?= h($warningMessage) ?></li><?php endforeach; ?></ul>
+            <a href="weather.php">Review the official weather sources</a>
+        </aside>
+    <?php endif; ?>
     <?php if ($bulletin): ?>
         <?php $forecastHeading = 'weather-summary-title'; require __DIR__.'/../includes/forecast.php'; ?>
     <?php else: ?>

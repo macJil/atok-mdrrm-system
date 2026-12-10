@@ -70,16 +70,33 @@ if (isset($_GET['check'])) jsonResponse(['version'=>$version]);
 
 // Request only the selected day and barangay reference point.
 $weather = [];
+$websiteChecked = new DateTimeImmutable('now',new DateTimeZone('Asia/Manila'));
 $places = json_decode(file_get_contents(__DIR__.'/../assets/data/atok-public-places.json'),true);
 foreach ($places['barangays'] as $point) {
     if ($point['name'] !== $area || !function_exists('curl_init')) continue;
-    $archive = $date < date('Y-m-d',strtotime('-7 days'));
+    $periodStart = date('Y-m-d',strtotime($date.' -1 day'));
+    $archive = $periodStart < date('Y-m-d',strtotime('-7 days'));
     $url = $archive ? 'https://archive-api.open-meteo.com/v1/archive' : 'https://api.open-meteo.com/v1/forecast';
-    $params = ['latitude'=>$point['lat'],'longitude'=>$point['lng'],'start_date'=>$date,'end_date'=>$date,
-        'timezone'=>'Asia/Manila','hourly'=>'temperature_2m,precipitation,relative_humidity_2m,wind_speed_10m,wind_direction_10m,weather_code'];
+    $hourlyFields = ['temperature_2m','precipitation','relative_humidity_2m','wind_speed_10m','wind_direction_10m','wind_gusts_10m','weather_code'];
+    if (!$archive) $hourlyFields[] = 'precipitation_probability';
+    $params = ['latitude'=>$point['lat'],'longitude'=>$point['lng'],'start_date'=>$periodStart,'end_date'=>$date,
+        'timezone'=>'Asia/Manila','hourly'=>implode(',',$hourlyFields)];
     $curl = curl_init($url.'?'.http_build_query($params));
-    curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>5,CURLOPT_CONNECTTIMEOUT=>3]);
-    $hourly = json_decode((string)curl_exec($curl),true)['hourly'] ?? [];
+    curl_setopt_array($curl,[
+        CURLOPT_RETURNTRANSFER=>true,
+        CURLOPT_TIMEOUT=>5,
+        CURLOPT_CONNECTTIMEOUT=>3,
+        CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS
+    ]);
+    $body = curl_exec($curl);
+    $httpStatus = (int)curl_getinfo($curl,CURLINFO_RESPONSE_CODE);
+    $curlError = curl_error($curl);
+    if (!is_string($body) || $httpStatus !== 200) {
+        error_log('SitRep Open-Meteo request failed: '.($curlError ?: 'HTTP '.$httpStatus));
+        continue;
+    }
+    $response = json_decode($body,true);
+    $hourly = is_array($response['hourly'] ?? null) ? $response['hourly'] : [];
     $hour = substr($time,0,2).':00';
     $index = array_search($date.'T'.$hour,$hourly['time'] ?? [],true);
     if ($index === false) continue;
@@ -89,11 +106,42 @@ foreach ($places['barangays'] as $point) {
         $code <= 48 => 'Fog', $code <= 57 => 'Drizzle', $code <= 67 => 'Rain',
         $code <= 77 => 'Snow', $code <= 86 => 'Showers', default => 'Thunderstorm'
     };
-    $weather = ["$date $hour PHT", $condition];
-    foreach (['temperature_2m'=>' °C','precipitation'=>' mm','relative_humidity_2m'=>'%',
-        'wind_speed_10m'=>' km/h','wind_direction_10m'=>'°'] as $field=>$unit) {
-        $weather[] = isset($hourly[$field][$index]) ? $hourly[$field][$index].$unit : 'Unavailable';
-    }
+    $metric = static function(string $field,int $at) use ($hourly): ?float {
+        $value = $hourly[$field][$at] ?? null;
+        return is_numeric($value) ? (float)$value : null;
+    };
+    $format = static function(?float $value,string $unit=''): string {
+        return $value === null ? 'Unavailable' : rtrim(rtrim(number_format($value,1,'.',''),'0'),'.').$unit;
+    };
+    $rainTotal = static function(int $hours) use ($index,$metric): ?float {
+        if ($index + 1 < $hours) return null;
+        $total = 0.0;
+        for ($at=$index-$hours+1; $at<=$index; $at++) {
+            $amount = $metric('precipitation',$at);
+            if ($amount === null) return null;
+            $total += $amount;
+        }
+        return round($total,1);
+    };
+    $providerChecked = (new DateTimeImmutable('now',new DateTimeZone('Asia/Manila')))->format('Y-m-d H:i:s');
+    $degrees = $metric('wind_direction_10m',$index);
+    $direction = $degrees === null ? null : ['N','NE','E','SE','S','SW','W','NW'][(int)round($degrees/45)%8];
+    $weather = [
+        "$date $hour PHT",
+        $condition,
+        $format($metric('temperature_2m',$index),' °C'),
+        $format($metric('precipitation',$index),' mm'),
+        $format($metric('relative_humidity_2m',$index),'%'),
+        $format($metric('wind_speed_10m',$index),' km/h'),
+        $direction ?? 'Unavailable',
+        $format($metric('precipitation_probability',$index),'%'),
+        $format($metric('wind_gusts_10m',$index),' km/h'),
+        $format($rainTotal(3),' mm'),
+        $format($rainTotal(6),' mm'),
+        $format($rainTotal(24),' mm'),
+        $websiteChecked->format('Y-m-d H:i:s').' PHT',
+        $providerChecked.' PHT'
+    ];
 }
 $report['weather'] = $weather;
 $report['key'] = bin2hex(random_bytes(16));

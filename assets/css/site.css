@@ -1277,8 +1277,137 @@ textarea[aria-invalid='true'] {
     margin-bottom: 1rem;
 }
 
+.weather-warning-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+    margin-block: 1rem;
+}
+
+.weather-warning {
+    padding: 1rem;
+    border: 1px solid var(--atok-border);
+    border-left: 6px solid #667781;
+    border-radius: 0.4rem;
+    background: var(--atok-surface);
+    overflow-wrap: anywhere;
+}
+
+.weather-warning h3 {
+    margin-top: 0;
+    font-size: 1.15rem;
+}
+
+.weather-warning p:last-of-type {
+    margin-bottom: 0.6rem;
+}
+
+.weather-warning-active {
+    border-left-color: var(--atok-navy);
+}
+
+.weather-warning-level-red {
+    border-left-color: #b02a37;
+    background: #fff0f1;
+}
+
+.weather-warning-level-orange {
+    border-left-color: #bc4e16;
+    background: #fff2e9;
+}
+
+.weather-warning-level-yellow {
+    border-left-color: #9b7628;
+    background: #fff9dd;
+}
+
+.weather-warning-none {
+    border-left-color: #26734d;
+    background: #eef7f1;
+}
+
+.weather-warning-unavailable {
+    border-left-color: #667781;
+}
+
+.weather-dashboard-warning {
+    margin-block: 1rem;
+    padding: 1rem;
+    border: 2px solid #b02a37;
+    border-radius: 0.4rem;
+    color: #842029;
+    background: #fff0f1;
+}
+
+.weather-location-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+.weather-map-column,
+.weather-location-panel {
+    min-width: 0;
+}
+
+.weather-location-panel {
+    padding: 1rem;
+    border: 1px solid var(--atok-border);
+    border-radius: 0.4rem;
+    background: var(--atok-surface);
+}
+
+.weather-current-grid,
+.weather-rain-totals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+}
+
+.weather-current-grid > div,
+.weather-rain-totals > div {
+    min-width: 0;
+    padding: 0.65rem;
+    border: 1px solid var(--atok-border);
+    border-radius: 0.35rem;
+    background: #fff;
+}
+
+.weather-current-grid dt,
+.weather-rain-totals dt {
+    color: #526873;
+    font-size: 0.9rem;
+}
+
+.weather-current-grid dd,
+.weather-rain-totals dd {
+    margin: 0.2rem 0 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.weather-location-panel form {
+    margin-top: 1rem;
+}
+
+#weather-history {
+    margin-top: 1rem;
+}
+
+#weather-history .table {
+    min-width: 76rem;
+}
+
 @media (max-width: 700px) {
     .pagasa-forecast-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .weather-current-grid,
+    .weather-rain-totals {
         grid-template-columns: 1fr;
     }
 }

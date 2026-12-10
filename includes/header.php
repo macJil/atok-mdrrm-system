@@ -22,7 +22,7 @@ $navCurrent = static function (string ...$paths) use ($scriptPath): string {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title><?= h($pageTitle) ?> | Atok MDRRM System</title>
         <link rel="stylesheet" href="<?= $base ?>/assets/vendor/bootstrap.min.css">
-        <link rel="stylesheet" href="<?= $base ?>/assets/css/site.css?v=34">
+        <link rel="stylesheet" href="<?= $base ?>/assets/css/site.css?v=36">
     </head>
     <body<?= $embedMode ? ' class="embedded-page"' : '' ?>>
         <a class="visually-hidden-focusable" href="#main">Skip to content</a>

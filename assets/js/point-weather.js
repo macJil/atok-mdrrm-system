@@ -5,12 +5,13 @@
     const print = document.querySelector('#weather-print');
     const fields = print.form.elements;
     const body = document.querySelector('#weather-rows');
-    const panel = document.querySelector('#weather-readings');
+    const historyPanel = document.querySelector('#weather-history');
+    const readings = document.querySelector('#weather-readings');
+    const nextHoursBody = document.querySelector('#weather-next-hours');
     const places = JSON.parse(document.querySelector('[data-map-place-labels]').textContent);
     let map, pin, selection, request, timer;
     const entries = [];
 
-    // A known nearby name also works when online address lookup is unavailable.
     function placeAt(lat, lng) {
         const point = L.latLng(lat, lng);
         const nearby = [...places.landmarks, ...places.barangays]
@@ -33,31 +34,79 @@
         return tr;
     }
 
+    function display(value, unit = '') {
+        return typeof value === 'number' && Number.isFinite(value)
+            ? Number(value.toFixed(1)).toString() + unit
+            : 'Unavailable';
+    }
+
+    function updateReadings(data) {
+        document.querySelector('#weather-estimate-time').textContent = data.estimate_time;
+        document.querySelector('#weather-checked-time').textContent = data.checked;
+        document.querySelector('#weather-source-time').textContent = data.source_checked;
+        const current = data.current;
+        const formatted = {
+            condition: current.condition || 'Unavailable',
+            temperature: display(current.temperature, ' °C'),
+            precipitation_probability: display(current.precipitation_probability, '%'),
+            precipitation: display(current.precipitation, ' mm'),
+            humidity: display(current.humidity, '%'),
+            wind_speed: display(current.wind_speed, ' km/h'),
+            wind_gust: display(current.wind_gust, ' km/h'),
+            wind_direction: current.wind_direction || 'Unavailable'
+        };
+        for (const [name, value] of Object.entries(formatted)) {
+            document.querySelector(`[data-reading="${name}"]`).textContent = value;
+        }
+        for (const [name, value] of Object.entries(data.accumulations)) {
+            document.querySelector(`[data-rain-total="${name}"]`).textContent = display(value, ' mm');
+        }
+        nextHoursBody.replaceChildren();
+        for (const hour of data.next_hours) {
+            const time = hour.time.includes(' ') ? hour.time.split(' ')[1] : hour.time;
+            nextHoursBody.append(row([
+                time,
+                display(hour.probability, '%'),
+                display(hour.precipitation, ' mm')
+            ], false));
+        }
+        if (!data.next_hours.length) {
+            nextHoursBody.append(row(['Unavailable', 'Unavailable', 'Unavailable'], false));
+        }
+        readings.hidden = false;
+        historyPanel.hidden = false;
+    }
+
     async function refresh() {
         if (!selection || request) return;
         const current = new AbortController();
         request = current;
         try {
             const query = new URLSearchParams(selection);
-            const response = await fetch('point-weather.php?' + query, {signal: current.signal, headers: {Accept: 'application/json'}});
-            if (!response.ok) throw new Error();
+            const response = await fetch('point-weather.php?' + query, {
+                signal: current.signal,
+                headers: {Accept: 'application/json'},
+                cache: 'no-store'
+            });
             const result = await response.json();
             if (current !== request) return;
+            if (!response.ok) throw new Error(result.error || 'Weather estimates are temporarily unavailable.');
             const data = JSON.parse(result.snapshot);
             document.querySelector('#weather-columns').replaceChildren(row(data.headers, true));
             entries.unshift(result);
             if (entries.length > 5) entries.pop();
-            body.prepend(row(data.row, false));
-            if (body.rows.length > 5) body.deleteRow(-1);
+            body.replaceChildren(...entries.map(entry => row(JSON.parse(entry.snapshot).row, false)));
             fields.snapshot.value = JSON.stringify(entries);
             fields.delayed.value = '0';
             print.disabled = false;
-            panel.hidden = false;
-            status.textContent = 'Last checked ' + data.checked + ' Philippine time. Checks every five seconds.';
-        } catch {
-            if (current !== request) return;
+            updateReadings(data);
+            status.textContent = 'Weather estimate refreshed. The estimate time and source fetch time are shown separately.';
+        } catch (error) {
+            if (current !== request || current.signal.aborted) return;
             fields.delayed.value = '1';
-            status.textContent = print.disabled ? 'Weather unavailable. Retrying in five seconds.' : 'Update unavailable. Showing the last successful estimates.';
+            status.textContent = print.disabled
+                ? (error.message || 'Weather unavailable. Retrying in five seconds.')
+                : 'Update unavailable. Showing the last successful estimates. ' + (error.message || '');
         } finally {
             if (request === current) request = null;
         }
@@ -66,13 +115,9 @@
     function select(lat, lng, place) {
         reset();
         selection = {lat: lat.toFixed(5), lng: lng.toFixed(5), place};
-        print.disabled = true;
-        fields.snapshot.value = '';
-        body.replaceChildren();
         document.querySelector('#weather-place').textContent = place;
-        status.textContent = 'Checking weather…';
+        status.textContent = 'Checking the selected location…';
         if (map) {
-            if (pin) pin.remove();
             pin = L.marker([lat, lng], {title: place}).addTo(map);
             map.panTo([lat, lng]);
         }
@@ -88,13 +133,16 @@
         selection = null;
         pin?.remove();
         pin = null;
-        panel.hidden = true;
+        readings.hidden = true;
+        historyPanel.hidden = true;
         print.disabled = true;
         fields.snapshot.value = '';
         body.replaceChildren();
-        status.textContent = '';
-        document.querySelector('#weather-place').textContent = '';
+        nextHoursBody.replaceChildren();
+        status.textContent = 'Weather readings appear here after you select a map point.';
+        document.querySelector('#weather-place').textContent = 'Select a location';
     }
+
     if (window.L) {
         map = L.map('community-map').setView(opening, 14);
         drawAtok(map, settings.boundary, document.querySelector('#show-atok'));

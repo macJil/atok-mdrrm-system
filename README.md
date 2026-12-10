@@ -33,6 +33,10 @@ Use Apache, PHP 8.1 or newer with PDO MySQL, and MySQL 8.0.16 or newer. MAMP and
 
 For an existing database, back it up and run `database/upgrade-02-household-member-lifecycle.sql` once. Change its `USE atok_mdrrm_classroom;` line to the database configured in `config.local.php`. The migration archives members previously marked inactive, clears their representative assignments, detaches their legacy account-enrollment links without deleting the accounts, then removes the obsolete member `active` column. A fresh install already uses the new schema.
 
+## Deploying a classroom copy to Azure
+
+See the [step-by-step Azure student deployment guide](docs/AZURE_STUDENT_DEPLOYMENT.md) for creating an Ubuntu VM, connecting over SSH, installing Apache/PHP/MySQL, configuring a fresh database, using Azure's free DNS name label over HTTP (no domain needed), and the optional HTTPS upgrade path. It includes cost, firewall, demo-account, and privacy cautions. Do not expose the published classroom login or use real resident data in an unreviewed deployment.
+
 ## Try the system
 
 For the classroom demonstration, sign in with **mdrrmo@gmail.com** and password **12345678**. Add a household and members, then create a separate resident account from **Resident accounts**. Sign in as that resident to submit an incident. Return to the staff account to review the report and assign a team.
